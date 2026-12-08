@@ -1,0 +1,128 @@
+---
+title: "R Environments, Part 2 — Where Does R Look Next?"
+description: "Set up survey defaults and overrides, then follow a name through parent environments, the search path, and a function call."
+author: "R. Andres Castañeda"
+date: "2026-12-08"
+categories: [R, Environments, Metaprogramming, Debugging]
+---
+
+## One set of defaults, two survey runs
+
+In [Part 1](../env_foundation/index.qmd), the same survey check gave us two results because it picked up a cutoff from the workspace. Here’s a case where looking elsewhere is useful. Two runs should share a default cutoff and a rule for missing values, with room for each run to override a setting.
+
+Let’s make those defaults explicit. You can run this post from a fresh R session.
+
+```{r}
+defaults <- new.env(parent = baseenv())
+defaults$cutoff <- 5
+defaults$drop_missing <- TRUE
+
+pilot <- new.env(parent = defaults)
+pilot$cutoff <- 7
+pilot$income <- c(4, 6, 9, 12, NA)
+
+production <- new.env(parent = defaults)
+production$income <- pilot$income
+```
+
+Both runs point to `defaults`. When we evaluate the same expression in each run, R looks for each name there first and follows the parent chain as needed.
+
+```{r}
+check <- quote(sum(income < cutoff, na.rm = drop_missing))
+
+eval(check, envir = pilot)
+eval(check, envir = production)
+```
+
+The pilot has a cutoff of seven and inherits `drop_missing`. Production inherits both settings, so its cutoff is five. `quote()` hands `eval()` the expression to run. Operators like `<` and functions like `sum()` are themselves looked up, and our chain reaches them through `baseenv()`. Since we chose that parent, the chain bypasses the global workspace.
+
+## Why does `pilot$drop_missing` give me `NULL`?
+
+Try both forms of lookup.
+
+```{r}
+pilot$drop_missing
+get("drop_missing", envir = pilot, inherits = TRUE)
+exists("drop_missing", envir = pilot, inherits = FALSE)
+identical(parent.env(pilot), defaults)
+```
+
+The first line checks only `pilot`. The second explicitly allows the search to continue to its parent. The third asks whether the name is defined in `pilot` itself. The last verifies where lookup goes next. This distinction matters when you’re debugging a setting that someone thinks they overrode.
+
+| What you want to do | What to use |
+|---|---|
+| Read a binding here, with a literal name or a name stored in a string | `pilot$cutoff` or `pilot[["cutoff"]]` |
+| Check whether the binding exists here, even if its value is `NULL` | `exists("cutoff", envir = pilot, inherits = FALSE)` |
+| Require a binding here and get an error if it’s missing | `get("cutoff", envir = pilot, inherits = FALSE)` |
+| Look up a name here and then through the parents | `get("cutoff", envir = pilot, inherits = TRUE)` |
+| Set a binding here when the name comes from a string | `assign("cutoff", 7, envir = pilot)` |
+| Evaluate an expression starting here | `eval(quote(income < cutoff), envir = pilot)` |
+
+`get()` and `exists()` both default to `inherits = TRUE`. I like to spell it out when the choice changes the result. With `$` and `[[`, a missing binding and a binding set to `NULL` both read as `NULL`. Use `exists()` when you need to distinguish them.
+
+::: {.callout-tip}
+## Choose the parent when you create the environment
+
+Use `new.env(parent = defaults)` when you want deliberate fallback, or `new.env(parent = baseenv())` when code needs base R and you want to bypass workspace objects and attached packages. Use `new.env(parent = emptyenv())` for a standalone store you’ll access by name. Code evaluated in an empty-parent store has no fallback even for basic operators. `emptyenv()` is where a parent chain ends.
+:::
+
+## What sits above the global environment?
+
+At the console, the global environment starts R’s **search path**. Attaching a package puts its exported objects on that path, so their names can become available without a package prefix. The order can change as packages are attached.
+
+```{r}
+search()
+environmentName(parent.env(globalenv()))
+```
+
+If a package you attach exports a name that is already visible, you can end up calling a different function. Writing `stats::filter()` makes your choice explicit and works even when `stats` is unattached.
+
+There are two environments to keep in mind here. The attached package environment is the one you see in `search()`. A package function usually looks for its own helpers in its **namespace** and follows the package’s import chain. You can inspect the environment of an ordinary R function with `environment(function_name)`.
+
+```{r}
+identical(environment(stats::median), asNamespace("stats"))
+```
+
+## Who called my function, and where was it defined?
+
+Suppose we call a helper from a pilot wrapper and the wrapper has its own `report_cutoff`. Will a bare `report_cutoff` inside the helper pick up the wrapper’s value?
+
+```{r}
+report_cutoff <- 5
+
+inspect_cutoff <- function(cutoff = report_cutoff) {
+  c(
+    in_body = report_cutoff,
+    in_argument = cutoff,
+    in_caller = get("report_cutoff", envir = parent.frame(), inherits = FALSE)
+  )
+}
+
+run_pilot <- function() {
+  report_cutoff <- 7
+  rbind(
+    default = inspect_cutoff(),
+    supplied = inspect_cutoff(report_cutoff)
+  )
+}
+
+run_pilot()
+```
+
+`inspect_cutoff()` was defined alongside the cutoff of five. Its body finds five both times. The wrapper, which called it, has seven both times. The argument is the interesting column. The default expression is evaluated inside the helper, so it finds five. The supplied expression `report_cutoff` is evaluated in the caller when the argument is needed, so it finds seven.
+
+| Which environment do I mean? | How to see it |
+|---|---|
+| The current call, with its arguments and local objects | `environment()` inside `inspect_cutoff()` |
+| The enclosing environment captured when the helper was created | `environment(inspect_cutoff)` |
+| The environment that called the helper this time | `parent.frame()` inside `inspect_cutoff()` |
+
+The parent of the current call environment is the helper’s enclosing environment. That connection drives **lexical scoping**. `parent.frame()` follows the call stack, so it takes you to `run_pilot()`’s current call in this example. For a deeper look at that second connection, see [Understanding R’s Call Stack](../SysCall/index.qmd).
+
+## Try it before moving on
+
+Run `rm("cutoff", envir = pilot)` and evaluate `check` in `pilot` again. The result drops from two to one because lookup now reaches `defaults$cutoff`. What happens if you set `pilot$cutoff <- NULL`? The local binding hides the default, the comparison produces a length-zero vector, and the count silently comes back as zero. That’s a good reason to validate settings before using them.
+
+In [Part 3](../env_workflows/index.qmd), we’ll control where a script puts its objects and build a cache that survives across calls. For namespace details and diagrams of the call stack, see [Environments in *Advanced R*](https://adv-r.hadley.nz/environments.html). The book uses `{rlang}`. You’ll see `rlang::env()` for creating environments, `rlang::env_parent()` for finding a parent, and `rlang::env_get()` for reading a binding. `env_get()` checks the specified environment by default.
+
+For more on passing expressions around, see [Non-Standard Evaluation for Developers](../nse2/index.qmd).

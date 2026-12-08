@@ -1,0 +1,152 @@
+---
+title: "R Environments, Part 3 — A Clean Run and a Cache That Remembers"
+description: "Run scripts in their own environments, then use closures and shared state to build a cache you can inspect and reset."
+author: "R. Andres Castañeda"
+date: "2026-12-08"
+categories: [R, Environments, Metaprogramming, Best practices]
+---
+
+## Two releases, one afternoon
+
+You’re comparing two releases of a survey. Each script creates an object called `income`. If you source both scripts into the global environment, the second script can replace the first release’s `income`. You also keep rerunning the same checks while you prepare the report. Once those checks start reading files or doing expensive calculations, the repeated work adds up.
+
+We can solve both problems with environments. First, give each script a place to put its objects. Then, give repeated checks a place to remember their results. If you’re joining here, [Part 1](../env_foundation/index.qmd) covers the workspace and [Part 2](../env_lookup/index.qmd) shows how parent lookup works. The examples below can run on their own.
+
+## Give each script its own workspace
+
+By default, `source()` evaluates code in the global environment. Pass an environment as `local` to choose the destination. Let’s create two tiny scripts to see why that helps.
+
+```{r}
+early_file <- tempfile(fileext = ".R")
+late_file <- tempfile(fileext = ".R")
+
+writeLines("income <- c(4, 6, 9, 12)", early_file)
+writeLines("income <- c(6, 7, 9, 12)", late_file)
+
+early <- new.env(parent = baseenv())
+late <- new.env(parent = baseenv())
+
+source(early_file, local = early)
+source(late_file, local = late)
+unlink(c(early_file, late_file))
+
+early$income
+late$income
+```
+
+Both scripts use ordinary `<-` assignment and each writes `income` in its own environment. If a script also defines a function, the function keeps that environment as its enclosure, so it can still find the script’s objects later.
+
+::: {.callout-note}
+## Separate names, shared R session
+
+This technique is handy for trusted scripts that create a collection of objects. File writes, changes to R options, and assignments to `.GlobalEnv` still affect the same session or system. For a new analysis, a function that takes inputs and returns a list can give you a clearer interface.
+:::
+
+## Will changing one name change the other?
+
+Before we build the cache, let’s see what happens when we give an environment a second name.
+
+```{r}
+run <- new.env(parent = emptyenv())
+run$count <- 2L
+
+same_run <- run
+same_run$count <- 3L
+run$count
+identical(run, same_run)
+```
+
+Both names point to the same environment. Updating a binding through either name changes what the other name sees. R calls this **reference semantics**. Try the same operation with a list containing a number.
+
+```{r}
+run_list <- list(count = 2L)
+another_list <- run_list
+another_list$count <- 3L
+run_list$count
+```
+
+The original list still shows two.
+
+If you want a snapshot of this environment’s current values, use `as.list(run, all.names = TRUE)`. For this example, the list holds a count of three even if `run$count` changes later. If a value is itself an environment, the list still holds a reference to it.
+
+## Keep a result for the next call
+
+Let’s use a **function factory** to make one checker per release. Each call to `make_checker()` creates a private cache. The two functions it returns, `check()` and `reset()`, remember that same enclosing environment. These functions are **closures**.
+
+```{r}
+make_checker <- function(income) {
+  force(income)
+  cache <- new.env(parent = emptyenv())
+
+  check <- function(cutoff) {
+    stopifnot(is.numeric(cutoff), length(cutoff) == 1L, is.finite(cutoff))
+    key <- sprintf("%.17g", as.double(cutoff))
+
+    if (!exists(key, envir = cache, inherits = FALSE)) {
+      message("Counting records for cutoff ", cutoff)
+      cache[[key]] <- sum(income < cutoff, na.rm = TRUE)
+    }
+
+    cache[[key]]
+  }
+
+  reset <- function() {
+    rm(list = ls(envir = cache, all.names = TRUE), envir = cache)
+    invisible(NULL)
+  }
+
+  list(check = check, reset = reset)
+}
+```
+
+`force(income)` evaluates the input when we create the checker. The cache uses the cutoff as a string key because environment bindings have names. The first call for a cutoff computes and stores the count. Later calls for that cutoff return the stored value.
+
+```{r}
+early_check <- make_checker(early$income)
+late_check <- make_checker(late$income)
+
+early_check$check(7)
+early_check$check(7)
+late_check$check(7)
+
+early_check$reset()
+early_check$check(7)
+```
+
+Watch for the “Counting records” message. The early release has two records below seven and the late release has one. Repeating the early check within the same checker uses its cached result. Resetting the cache makes the next call recompute.
+
+Caching a count this small would add overhead in a real report. The same pattern can save time when a step is expensive and you need the same result repeatedly. Each checker holds one income vector and a fixed missing-value rule, so the cutoff is the only changing input. If you add a setting that can change the result, include it in the cache key or give that setting its own checker. When you load new data, create a new checker. These caches live in memory for the current R session, and a long-lived cache can grow as it encounters new keys.
+
+## Where does `<<-` fit in?
+
+You’ll see `<<-` in closures that remember a value. A counter is a small example.
+
+```{r}
+make_tally <- function() {
+  n <- 0L
+  function() {
+    n <<- n + 1L
+    n
+  }
+}
+
+tally <- make_tally()
+tally()
+tally()
+```
+
+The returned function updates `n` in the enclosing call to `make_tally()`. For a simple name, `<<-` searches for an existing binding starting in the current environment’s parent. If it finds no binding along that chain, it assigns into the global environment. Initializing `n` in the factory makes the update predictable. For the cache, `cache[[key]] <- value` shows exactly which environment we’re updating.
+
+## Which tool would you use next time?
+
+| Situation | A good starting point |
+|---|---|
+| A calculation needs a cutoff, a dataset, or another input | Make it a function argument. |
+| Several values travel together and callers should get ordinary value behavior | Return a named list. |
+| Related runs share defaults and each run can override a few settings | Use an explicit parent environment, or merge lists if you want a fixed snapshot of the settings. |
+| Several functions need to share mutable state | Keep an environment inside a factory or package and expose functions that manage the state. |
+| You need a store indexed by names that can change in place | Use an empty-parent environment and check bindings explicitly. |
+
+Try calling `late_check$check(7)` after resetting `early_check`. You should get one with no new “Counting records” message. The two checkers have separate caches even though they were made by the same factory.
+
+For details on package state and environments as data structures, read [Environments in Hadley Wickham’s *Advanced R*](https://adv-r.hadley.nz/environments.html). The [Function Factories chapter](https://adv-r.hadley.nz/function-factories.html) goes further into closures and when to force arguments.

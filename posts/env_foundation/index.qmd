@@ -1,0 +1,102 @@
+---
+title: "R Environments, Part 1 — Where Did That Number Come From?"
+description: "Follow a survey check that changes halfway through a report. Learn where R keeps your objects, how functions find them, and how to make your analysis reproducible."
+author: "R. Andres Castañeda"
+date: "2026-12-08"
+categories: [R, Environments, Debugging]
+---
+
+## Why did the same code give me a different number?
+
+Imagine you’re checking a household survey before sending a table to a colleague. You run a quick calculation and find that one of four records falls below a cutoff. A few minutes later, the same function, with the same data, tells you there are two. Both runs finish without a warning.
+
+Let’s reproduce it. These four incomes and the cutoffs are made up. The result is just a count for a toy data-quality check.
+
+```{r}
+income <- c(4, 6, 9, 12)
+report_cutoff <- 5
+
+count_below_workspace <- function(income) {
+  sum(income < report_cutoff)
+}
+
+count_below_workspace(income)
+```
+
+Later, while checking a second version of the table, you change one value in the console.
+
+```{r}
+report_cutoff <- 7
+count_below_workspace(income)
+```
+
+The function ran exactly as written. The surprise is that its result depends on a name we never passed to it. To find out where that value came from, we need to look at the **environment**.
+
+## Where does R keep the objects you create?
+
+An environment holds **bindings**. A binding associates a name, such as `report_cutoff`, with a value, such as `7`. Typing `report_cutoff <- 7` at the console creates or updates that association in your **global environment**. This is the workspace where you normally start an interactive R session.
+
+Run these lines at the top level of a fresh R console. A Quarto document or another tool can evaluate its code in a different environment.
+
+```r
+identical(environment(), globalenv())  # TRUE at the console
+identical(.GlobalEnv, globalenv())       # TRUE
+ls(envir = globalenv(), all.names = TRUE)
+```
+
+Here, `environment()` means “where is this code running?” and `globalenv()` means “give me the session’s global environment.” `ls()` lists names in the environment you specify. It also shows dot-prefixed names when you set `all.names = TRUE`.
+
+::: {.callout-note}
+## Workspace, directory, and environment variables
+
+`globalenv()` gives you a workspace for R objects. `getwd()` gives you a directory on disk. `Sys.getenv("R_LIBS_USER")` reads an environment variable from the R process. Changing your working directory changes where relative paths start. Your R objects stay in their environments.
+:::
+
+## What can the function see?
+
+Each call to `count_below_workspace()` gets a fresh **execution environment**. It has a binding for the argument `income`. When R needs `report_cutoff`, it looks for that name in the call’s environment and then follows its link to a **parent environment**.
+
+For an ordinary function defined at the console, that parent is the global environment. The function keeps a reference to the environment where it was created, so each call can see the value currently bound to `report_cutoff`. The binding changed from `5` to `7` between our two calls.
+
+Let’s give the function a local `report_cutoff` and see who wins.
+
+```{r}
+count_below_local <- function(income) {
+  report_cutoff <- 5
+  sum(income < report_cutoff)
+}
+
+count_below_local(income)
+report_cutoff
+```
+
+The local value gives us a count of one. The global value is still seven. An assignment to a simple name with `<-` writes in the current environment. The two bindings happen to share a name, and the local one is found first.
+
+## Give the cutoff a seat at the table
+
+The fixed local cutoff helps explain lookup. In the real report, the cutoff can vary by release, so let’s make it an argument.
+
+```{r}
+count_below <- function(income, cutoff) {
+  sum(income < cutoff)
+}
+
+count_below(income, cutoff = 5)
+count_below(income, cutoff = 7)
+```
+
+Now you can read the call and tell why the results differ. If a cutoff applies to many calculations, put it in the script or a configuration object and pass it in where it’s used. A colleague can run the same report with the same inputs.
+
+::: {.callout-tip}
+## When your script only works on your machine
+
+Save the script and run `Rscript --vanilla report.R` from the project directory. A fresh session often exposes objects that your script was picking up from the console. Then check the line that needs the missing object and make its input explicit.
+:::
+
+## Try it before moving on
+
+Set `report_cutoff <- 100` in the console and repeat both explicit calls. Predict the results first. You still get one and two, because those calls supply their own cutoffs. With `count_below_workspace(income)`, all four records now fall below the cutoff.
+
+In [Part 2](../env_lookup/index.qmd), we’ll use parents on purpose to share settings across survey runs. We’ll also follow a function that is created in one place and called from another. [Part 3](../env_workflows/index.qmd) uses environments to run scripts and keep a cache.
+
+For the full treatment of bindings, parents, and function environments, see [Environments in Hadley Wickham’s *Advanced R*](https://adv-r.hadley.nz/environments.html).
