@@ -2,7 +2,7 @@
 title: "Welcome to PIP-Bloggers"
 listing: 
   contents: posts
-  sort: "date desc"
+  sort: ["date desc", "title asc"]
   type: default
   categories: true
   sort-ui: false
