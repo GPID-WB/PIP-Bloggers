@@ -97,6 +97,6 @@ Save the script and run `Rscript --vanilla report.R` from the project directory.
 
 Set `report_cutoff <- 100` in the console and repeat both explicit calls. Predict the results first. You still get one and two, because those calls supply their own cutoffs. With `count_below_workspace(income)`, all four records now fall below the cutoff.
 
-In [Part 2](../env_lookup/index.qmd), we’ll use parents on purpose to share settings across survey runs. We’ll also follow a function that is created in one place and called from another. Part 3 arrives December 13 and uses environments to run scripts and keep a cache.
+In [Part 2](../env_lookup/index.qmd), we’ll use parents on purpose to share settings across survey runs. We’ll also follow a function that is created in one place and called from another. [Part 3](../env_workflows/index.qmd) uses environments to run scripts and keep a cache.
 
 For the full treatment of bindings, parents, and function environments, see [Environments in Hadley Wickham’s *Advanced R*](https://adv-r.hadley.nz/environments.html).
