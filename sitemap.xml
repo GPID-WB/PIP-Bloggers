@@ -2,42 +2,46 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://GPID-WB.github.io/PIP-Bloggers/index.html</loc>
-    <lastmod>2026-12-09T15:54:29.941Z</lastmod>
+    <lastmod>2026-12-11T15:18:19.887Z</lastmod>
   </url>
   <url>
     <loc>https://GPID-WB.github.io/PIP-Bloggers/posts/SysCall/index.html</loc>
-    <lastmod>2026-12-09T15:54:29.942Z</lastmod>
+    <lastmod>2026-12-11T15:18:19.887Z</lastmod>
   </url>
   <url>
     <loc>https://GPID-WB.github.io/PIP-Bloggers/posts/collapse_cheat_sheet/index.html</loc>
-    <lastmod>2026-12-09T15:54:29.947Z</lastmod>
+    <lastmod>2026-12-11T15:18:19.892Z</lastmod>
   </url>
   <url>
     <loc>https://GPID-WB.github.io/PIP-Bloggers/posts/Excp_Hndl/index.html</loc>
-    <lastmod>2026-12-09T15:54:29.942Z</lastmod>
-  </url>
-  <url>
-    <loc>https://GPID-WB.github.io/PIP-Bloggers/posts/nested_trycatch/index.html</loc>
-    <lastmod>2026-12-09T15:54:29.952Z</lastmod>
-  </url>
-  <url>
-    <loc>https://GPID-WB.github.io/PIP-Bloggers/about.html</loc>
-    <lastmod>2026-12-09T15:54:29.919Z</lastmod>
+    <lastmod>2026-12-11T15:18:19.887Z</lastmod>
   </url>
   <url>
     <loc>https://GPID-WB.github.io/PIP-Bloggers/posts/nse1/index.html</loc>
-    <lastmod>2026-12-09T15:54:29.952Z</lastmod>
+    <lastmod>2026-12-11T15:18:19.897Z</lastmod>
+  </url>
+  <url>
+    <loc>https://GPID-WB.github.io/PIP-Bloggers/about.html</loc>
+    <lastmod>2026-12-11T15:18:19.865Z</lastmod>
+  </url>
+  <url>
+    <loc>https://GPID-WB.github.io/PIP-Bloggers/posts/nested_trycatch/index.html</loc>
+    <lastmod>2026-12-11T15:18:19.897Z</lastmod>
+  </url>
+  <url>
+    <loc>https://GPID-WB.github.io/PIP-Bloggers/posts/env_lookup/index.html</loc>
+    <lastmod>2026-12-11T15:18:19.897Z</lastmod>
   </url>
   <url>
     <loc>https://GPID-WB.github.io/PIP-Bloggers/posts/env_foundation/index.html</loc>
-    <lastmod>2026-12-09T15:54:29.952Z</lastmod>
+    <lastmod>2026-12-11T15:18:19.897Z</lastmod>
   </url>
   <url>
     <loc>https://GPID-WB.github.io/PIP-Bloggers/posts/Check_args/index.html</loc>
-    <lastmod>2026-12-09T15:54:29.942Z</lastmod>
+    <lastmod>2026-12-11T15:18:19.887Z</lastmod>
   </url>
   <url>
     <loc>https://GPID-WB.github.io/PIP-Bloggers/posts/nse2/index.html</loc>
-    <lastmod>2026-12-09T15:54:29.953Z</lastmod>
+    <lastmod>2026-12-11T15:18:19.898Z</lastmod>
   </url>
 </urlset>

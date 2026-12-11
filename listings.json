@@ -2,6 +2,7 @@
   {
     "listing": "/index.html",
     "items": [
+      "/posts/env_lookup/index.html",
       "/posts/env_foundation/index.html",
       "/posts/nse2/index.html",
       "/posts/nse1/index.html",
