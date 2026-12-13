@@ -123,6 +123,6 @@ The parent of the current call environment is the helper’s enclosing environme
 
 Run `rm("cutoff", envir = pilot)` and evaluate `check` in `pilot` again. The result drops from two to one because lookup now reaches `defaults$cutoff`. What happens if you set `pilot$cutoff <- NULL`? The local binding hides the default, the comparison produces a length-zero vector, and the count silently comes back as zero. That’s a good reason to validate settings before using them.
 
-Part 3 arrives December 13. We’ll control where a script puts its objects and build a cache that survives across calls. For namespace details and diagrams of the call stack, see [Environments in *Advanced R*](https://adv-r.hadley.nz/environments.html). The book uses `{rlang}`. You’ll see `rlang::env()` for creating environments, `rlang::env_parent()` for finding a parent, and `rlang::env_get()` for reading a binding. `env_get()` checks the specified environment by default.
+In [Part 3](../env_workflows/index.qmd), we’ll control where a script puts its objects and build a cache that survives across calls. For namespace details and diagrams of the call stack, see [Environments in *Advanced R*](https://adv-r.hadley.nz/environments.html). The book uses `{rlang}`. You’ll see `rlang::env()` for creating environments, `rlang::env_parent()` for finding a parent, and `rlang::env_get()` for reading a binding. `env_get()` checks the specified environment by default.
 
 For more on passing expressions around, see [Non-Standard Evaluation for Developers](../nse2/index.qmd).
